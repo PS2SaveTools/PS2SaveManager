@@ -43,3 +43,4 @@ export * from "./services/save-inspection-service";
 export * from "./util/crc32";
 export * from "./util/path";
 export * from "./util/math";
+export { maxSaveInputBytes } from "./util/save-limits";

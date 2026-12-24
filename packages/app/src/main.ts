@@ -4,6 +4,7 @@ import {
   BrowserExportService,
   createBlankPs2Save,
   editableFileAttributes,
+  maxSaveInputBytes,
   parseIconSysProperties,
   removeAppSaveEntry,
   renameAppSaveEntry,
@@ -174,7 +175,6 @@ function iconView(documentModel: AppSaveDocument): string {
   }
   const iconEntry = selectedIconName ? findIconEntry(documentModel, selectedIconName) : findIconEntry(documentModel, iconSys.iconName);
   const iconModel = iconEntry ? parseIconModel(iconEntry.data) : undefined;
-  const background = `linear-gradient(135deg, ${iconSys.colors.upperLeft}, ${iconSys.colors.upperRight} 38%, ${iconSys.colors.lowerRight} 72%, ${iconSys.colors.lowerLeft})`;
 
   return `
     <section class="workspace-section icon-card" id="icon-section">
@@ -187,7 +187,7 @@ function iconView(documentModel: AppSaveDocument): string {
           ${iconControlButtons()}
         </div>
       </div>
-      <div class="icon-preview" style="background: ${background}" data-icon-preview="true">
+      <div class="icon-preview" data-icon-preview="true">
         ${
           iconModel
             ? `<canvas class="icon-canvas" width="320" height="240" aria-label="3D rendered PS2 icon model"></canvas>`
@@ -354,20 +354,23 @@ function refreshIconControlButtons(): void {
 function renderIconModel(documentModel: AppSaveDocument): void {
   disposeIconScene();
 
-  const canvas = document.querySelector<HTMLCanvasElement>(".icon-canvas");
-  if (!canvas || documentModel.type !== "ps2") {
+  const preview = statusPanel.querySelector<HTMLElement>("[data-icon-preview]");
+  if (!preview) {
     return;
   }
 
   const iconSysEntry = documentModel.entries.find((entry) => entry.name.toLowerCase() === "icon.sys");
   const iconSys = iconSysEntry ? parseIconSys(iconSysEntry.data) : undefined;
-  const iconEntry = iconSys
-    ? selectedIconName
-      ? findIconEntry(documentModel, selectedIconName)
-      : findIconEntry(documentModel, iconSys.iconName)
-    : undefined;
+  if (!iconSys) {
+    return;
+  }
+  const { upperLeft, upperRight, lowerRight, lowerLeft } = iconSys.colors;
+  preview.style.background = `linear-gradient(135deg, ${upperLeft}, ${upperRight} 38%, ${lowerRight} 72%, ${lowerLeft})`;
+
+  const canvas = preview.querySelector<HTMLCanvasElement>("canvas");
+  const iconEntry = findIconEntry(documentModel, selectedIconName ?? iconSys.iconName);
   const iconModel = iconEntry ? parseIconModel(iconEntry.data) : undefined;
-  if (!iconModel || !iconSys) {
+  if (!canvas || !iconModel) {
     return;
   }
 
@@ -860,9 +863,12 @@ fileInput.addEventListener("change", async () => {
   iconTextureNearest = false;
   iconWireframeEnabled = false;
   disposeIconScene();
-  statusPanel.innerHTML = `<p class="status">Reading ${file.name}...</p>`;
+  statusPanel.innerHTML = `<p class="status">Reading ${escapeHtml(file.name)}...</p>`;
 
   try {
+    if (file.size > maxSaveInputBytes) {
+      throw new Error(`Save files are limited to ${formatBytes(maxSaveInputBytes)}.`);
+    }
     const arrayBuffer = await file.arrayBuffer();
     await inspectSaveBuffer(arrayBuffer, file.name);
   } catch (error) {
@@ -870,7 +876,7 @@ fileInput.addEventListener("change", async () => {
     statusPanel.innerHTML = `
       <div class="error-card">
         <p class="error-label">Inspection failed</p>
-        <pre>${message}</pre>
+        <pre>${escapeHtml(message)}</pre>
       </div>
     `;
   }
@@ -905,6 +911,11 @@ async function addEntryFiles(files: File[]): Promise<void> {
   }
 
   try {
+    const totalSize = appState.document.entries.reduce((sum, entry) => sum + entry.data.length, 0)
+      + files.reduce((sum, file) => sum + file.size, 0);
+    if (totalSize > maxSaveInputBytes) {
+      throw new Error(`Save entries are limited to ${formatBytes(maxSaveInputBytes)} in total.`);
+    }
     const additions = await Promise.all(
       files.map(async (file) => ({
         name: file.name,
@@ -1052,7 +1063,7 @@ statusPanel.addEventListener("click", async (event) => {
       `
         <div class="error-card export-error">
           <p class="error-label">Export failed</p>
-          <pre>${message}</pre>
+          <pre>${escapeHtml(message)}</pre>
         </div>
       `,
     );

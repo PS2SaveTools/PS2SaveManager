@@ -35,11 +35,42 @@ export function zlibStore(input: Buffer): Buffer {
   return Buffer.concat(chunks);
 }
 
-export async function zlibInflate(input: Buffer): Promise<Buffer> {
+export async function zlibInflate(input: Buffer, maxBytes: number): Promise<Buffer> {
   if (typeof DecompressionStream !== "function") {
     throw new Error("CBS zlib decompression is not supported by this runtime");
   }
 
-  const stream = new Blob([Uint8Array.from(input)]).stream().pipeThrough(new DecompressionStream("deflate"));
-  return Buffer.from(await new Response(stream).arrayBuffer());
+  // Bound the amount of compressed input sent to the inflater per chunk.
+  let offset = 0;
+  const compressed = new ReadableStream<Uint8Array<ArrayBuffer>>({
+    pull(controller) {
+      const end = Math.min(offset + 4096, input.length);
+      controller.enqueue(Uint8Array.from(input.subarray(offset, end)));
+      offset = end;
+      if (offset === input.length) {
+        controller.close();
+      }
+    },
+  });
+  const reader = compressed.pipeThrough(new DecompressionStream("deflate")).getReader();
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) {
+        return Buffer.concat(chunks, size);
+      }
+      size += value.length;
+      if (size > maxBytes) {
+        const error = new Error("CBS decompressed data exceeds the declared size");
+        await reader.cancel(error);
+        throw error;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }

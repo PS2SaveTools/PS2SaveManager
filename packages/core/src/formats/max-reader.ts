@@ -3,6 +3,7 @@ import { BinaryReader } from "../binary/binary-reader";
 import { readNullTerminatedAscii } from "../binary/fixed-string";
 import { decodeLzari } from "../compression/lzari";
 import { crc32 } from "../util/crc32";
+import { maxExpandedSaveBytes } from "../util/save-limits";
 import type { MaxEntry, MaxHeader, ParsedMaxSave } from "./max-types";
 
 function withZeroedChecksum(input: Buffer): Buffer {
@@ -20,7 +21,18 @@ export class MaxReader {
       throw new Error(`Invalid MAX magic: ${header.magic}`);
     }
 
+    if (header.origSize > maxExpandedSaveBytes) {
+      throw new Error("Expanded MAX save exceeds the 64 MiB size limit");
+    }
+    if (header.origSize < 0 || header.compressedSize < 0
+      || header.numFiles < 0 || header.numFiles * 36 > header.origSize) {
+      throw new Error("Invalid MAX clump size or entry count");
+    }
+
     const actualCompressedSize = input.length - 92;
+    if (actualCompressedSize === 0 && header.origSize > 0) {
+      throw new Error("MAX clump payload is missing");
+    }
     const validCompressedSize =
       actualCompressedSize === header.compressedSize ||
       actualCompressedSize === header.compressedSize - 4 ||

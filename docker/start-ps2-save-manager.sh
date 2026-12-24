@@ -16,7 +16,7 @@ trap forward_quit QUIT
 
 attempts=0
 
-until wget --quiet --output-document=/dev/null http://127.0.0.1/healthz 2>/dev/null; do
+until wget --quiet --output-document=/dev/null http://127.0.0.1:8080/healthz 2>/dev/null; do
   attempts=$((attempts + 1))
 
   if [ "$attempts" -ge 60 ]; then
@@ -32,7 +32,7 @@ done
 echo
 echo "PS2 Save Manager is ready."
 echo "Open the web UI at http://localhost:8080"
-echo "This address assumes the container was started with -p 8080:80."
+echo "This address assumes the container was started with -p 127.0.0.1:8080:8080."
 echo "If you published a different host port, use that port instead."
 echo
 

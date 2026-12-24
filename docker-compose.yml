@@ -8,8 +8,8 @@ services:
       target: dev
     working_dir: /workspace
     ports:
-      - "5173:5173"
-      - "4173:4173"
+      - "127.0.0.1:5173:5173"
+      - "127.0.0.1:4173:4173"
     volumes:
       - .:/workspace
       - ps2_save_manager_node_modules:/workspace/node_modules

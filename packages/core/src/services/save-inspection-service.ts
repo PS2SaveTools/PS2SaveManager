@@ -17,6 +17,7 @@ import type { ParsedXpsSave, XpsSourceFormat } from "../formats/xps-types";
 import type { ParsedSave, SaveEntry } from "../models/save-model";
 import type { AppSaveDocument, AppSaveEntry } from "./app-model";
 import { basename, extname, makeEntryId } from "../util/path";
+import { maxSaveInputBytes } from "../util/save-limits";
 
 function normalizeEntries(entries: SaveEntry[]): AppSaveEntry[] {
   return entries.map((entry, index) => ({
@@ -70,6 +71,9 @@ export class SaveInspectionService {
   }
 
   async inspectBuffer(input: Buffer, fileName = "input.bin"): Promise<AppSaveDocument> {
+    if (input.length > maxSaveInputBytes) {
+      throw new Error("Save file exceeds the 64 MiB size limit");
+    }
     const extension = extname(fileName).toLowerCase();
 
     if (extension === ".cbs" || isCbsBuffer(input)) {
