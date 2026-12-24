@@ -4,6 +4,7 @@ import type { SaveEntry } from "../models/save-model";
 import { cbsCrypt } from "./cbs-crypto";
 import type { CbsHeader, ParsedCbsSave } from "./cbs-types";
 import { dateFromPs2Tod, ps2DirMode, unpackPs2Tod } from "./ps2-dirent";
+import { maxExpandedSaveBytes } from "../util/save-limits";
 import { zlibInflate } from "./zlib-stream";
 
 const cbsHeaderLength = 0x128;
@@ -44,7 +45,16 @@ export class CbsReader {
     }
 
     const encrypted = input.subarray(header.dataOffset);
-    const decompressed = await zlibInflate(cbsCrypt(encrypted));
+    if (header.compressedSize !== input.length && header.compressedSize !== encrypted.length) {
+      throw new Error("CBS compressed size does not match the input");
+    }
+    if (header.decompressedSize > maxExpandedSaveBytes) {
+      throw new Error("Expanded CBS save exceeds the 64 MiB size limit");
+    }
+    if (header.decompressedSize < cbsEntryLength) {
+      throw new Error("CBS expanded size is too small for an entry");
+    }
+    const decompressed = await zlibInflate(cbsCrypt(encrypted), header.decompressedSize);
     if (decompressed.length !== header.decompressedSize) {
       throw new Error(`CBS decompressed size mismatch: header=${header.decompressedSize} actual=${decompressed.length}`);
     }
