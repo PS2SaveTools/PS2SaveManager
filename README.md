@@ -23,7 +23,7 @@ compatibility.
 
 ```bash
 docker pull ghcr.io/ps2savetools/ps2savemanager:latest
-docker run --rm -p 8080:8800 ghcr.io/ps2savetools/ps2savemanager:latest
+docker run --rm -p 8080:8080 ghcr.io/ps2savetools/ps2savemanager:latest
 ```
 
 Open `http://localhost:8080` after starting the container.
