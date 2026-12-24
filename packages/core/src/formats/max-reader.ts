@@ -39,8 +39,7 @@ export class MaxReader {
     }
 
     const compressedPayload = input.subarray(92);
-    const decompressedClump = decodeLzari(compressedPayload, header.origSize);
-    const entries = this.extractEntries(decompressedClump);
+    const { decompressedClump, entries } = this.readClump(compressedPayload, header);
 
     if (entries.length !== header.numFiles) {
       throw new Error(`MAX file count mismatch: header=${header.numFiles} actual=${entries.length}`);
@@ -55,6 +54,23 @@ export class MaxReader {
       entries,
       rawInput: input,
     };
+  }
+
+  private readClump(payload: Buffer, header: MaxHeader): { decompressedClump: Buffer; entries: MaxEntry[] } {
+    // Some MAX producers store the clump uncompressed: both size fields then
+    // hold the original size and the payload is exactly that long. Try the
+    // payload as a plain clump first and fall back to LZARI if it isn't one.
+    if (header.compressedSize === header.origSize && payload.length === header.origSize) {
+      try {
+        const entries = this.extractEntries(payload);
+        if (entries.length === header.numFiles) return { decompressedClump: payload, entries };
+      } catch {
+        // Not a stored clump; decode it as LZARI below.
+      }
+    }
+
+    const decompressedClump = decodeLzari(payload, header.origSize);
+    return { decompressedClump, entries: this.extractEntries(decompressedClump) };
   }
 
   private readHeader(reader: BinaryReader): MaxHeader {
