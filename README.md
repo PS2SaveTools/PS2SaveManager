@@ -1,11 +1,5 @@
 # PS2 Save Manager
 
-> This is a separate working copy of
-> [PS2SaveTools/PS2SaveManager](https://github.com/PS2SaveTools/PS2SaveManager),
-> taken at commit `5037e01`. The PS2SaveTools repositories are managed by hand;
-> nothing here is pushed to them. The `ghcr.io` image below is the original
-> project's; to run this copy, use the source instructions.
-
 PS2 Save Manager is a Dockerised web-based tool for managing and converting
 PS2 save files across the multitude of formats available.
 
